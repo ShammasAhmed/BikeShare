@@ -228,3 +228,11 @@ data/*-citibike-tripdata
 
 # macOS
 .DS_Store
+
+# des-from-scratch branch
+data/splits
+data/*-citibike-tripdata
+cache/
+
+# out-of-sample month (kept outside data/ so split_train_test.py never picks it up)
+holdout/
