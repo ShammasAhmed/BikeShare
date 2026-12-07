@@ -1,0 +1,56 @@
+{
+ "pickups_all": {
+  "bias": 0.9710422654750154,
+  "pit_tails_station_hour": 0.10377493716619542,
+  "pit_tails_station_day": 0.10893699694698862,
+  "pit_tails_system_hour": 0.13657407407407407,
+  "pit_tails_system_day": 0.05555555555555555,
+  "system_day_mape": 0.0806834139308905,
+  "vmr_obs": 2.113246753246753,
+  "vmr_sim": 2.1731501057082454
+ },
+ "pickups_clean": {
+  "bias": 0.9726317458191301,
+  "pit_tails_station_hour": 0.10356673241288626,
+  "pit_tails_station_day": 0.10736423350911278,
+  "pit_tails_system_hour": 0.13194444444444445,
+  "pit_tails_system_day": 0.05555555555555555,
+  "system_day_mape": 0.07937039015906158,
+  "vmr_obs": 1.9545454545454546,
+  "vmr_sim": 1.9775802286110964
+ },
+ "returns_all": {
+  "bias": 1.004532958615367,
+  "pit_tails_station_hour": 0.11849081055607917,
+  "pit_tails_station_day": 0.14947693442094107,
+  "pit_tails_system_hour": 0.1550925925925926,
+  "pit_tails_system_day": 0.1111111111111111,
+  "system_day_mape": 0.06944874647547984,
+  "vmr_obs": 2.1194536497984777,
+  "vmr_sim": 2.2250943396226415
+ },
+ "returns_clean": {
+  "bias": 0.9753303924891433,
+  "pit_tails_station_hour": 0.11324196641564152,
+  "pit_tails_station_day": 0.13562836997096642,
+  "pit_tails_system_hour": 0.1597222222222222,
+  "pit_tails_system_day": 0.05555555555555555,
+  "system_day_mape": 0.07654996114996754,
+  "vmr_obs": 1.8958333333333333,
+  "vmr_sim": 1.9227272727272726
+ },
+ "durations": {
+  "ks": 0.012920000000000043,
+  "median_obs": 9.388449999996737,
+  "median_sim": 9.770726814522092,
+  "p90_obs": 25.567333333335682,
+  "p90_sim": 25.450668674141127
+ },
+ "group_rides": {
+  "within60s_obs": 0.2222708893455148,
+  "within60s_sim": 0.21447266472958923,
+  "same_dest_obs": 0.04206142197822937,
+  "same_dest_sim": 0.04531985930557
+ },
+ "n_busy_arcs": 18994
+}
