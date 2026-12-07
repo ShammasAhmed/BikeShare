@@ -177,5 +177,246 @@ def fig_sensitivity():
     save(fig, "fig_policy_sensitivity.png")
 
 
+# ---------------------------------------------------------------------------------------------
+# Report figures (Section 4, Policy Comparison): vector PDFs in report/figures/, drawn in the
+# pgfplots look of the project webapp (boxed axes, inward ticks on all sides, no grid, serif
+# text; black / red / blue / brown / green series, each with its own marker).
+# ---------------------------------------------------------------------------------------------
+REPORT_DIR = "report/figures"
+PG = dict(black="#000000", red="#ff0000", blue="#0000ff", brown="#734d26", green="#008000", gray="#7a7a7a")
+PG_FILL = dict(blue="#9999ff", red="#ff9999", brown="#dfbf9f", green="#99cc99", gray="#d9d9d9")
+RSTYLE = {
+    "font.family": "serif", "font.serif": ["CMU Serif", "Computer Modern Roman", "DejaVu Serif"],
+    "mathtext.fontset": "cm", "font.size": 9, "axes.titlesize": 9, "axes.labelsize": 9,
+    "xtick.labelsize": 8.5, "ytick.labelsize": 8.5, "legend.fontsize": 8.5,
+    "figure.facecolor": "white", "axes.facecolor": "white", "savefig.facecolor": "white",
+    "axes.edgecolor": "black", "axes.linewidth": 0.8, "axes.grid": False,
+    "axes.spines.top": True, "axes.spines.right": True,
+    "xtick.direction": "in", "ytick.direction": "in", "xtick.top": True, "ytick.right": True,
+    "xtick.major.size": 4, "ytick.major.size": 4, "xtick.color": "black", "ytick.color": "black",
+    "axes.labelcolor": "black", "legend.frameon": True, "legend.edgecolor": "black",
+    "legend.fancybox": False, "legend.framealpha": 1.0, "lines.linewidth": 1.3, "pdf.fonttype": 42,
+}
+# webapp labels; the same entity always gets the same colour and marker
+R_LABEL = {"none": "No rebalancing", "static": "Overnight trucks", "dynamic": "Daytime trucks",
+           "incentives": "Incentives", "static+dynamic": "Overnight + daytime",
+           "static+incentives": "Overnight + incentives", "dynamic+incentives": "Daytime + incentives",
+           "all": "All three"}
+R_STYLE = {"none": (PG["black"], "o"), "static": (PG["red"], "s"), "dynamic": (PG["blue"], "^"),
+           "incentives": (PG["brown"], "D"), "all": (PG["green"], "*")}
+# Status quo (Citi Bike's real operations, Aug-Oct 2026) as inferred by the inventory HMM. The
+# bias correction uses the synthetic recovery test (README, "Does it work?"): truth / estimate.
+SYNTH_LOST_RATIO = 4.65 / 4.12
+SYNTH_BLOCK_RATIO = 5.84 / 6.67
+
+
+def rsave(fig, name):
+    os.makedirs(REPORT_DIR, exist_ok=True)
+    fig.savefig(f"{REPORT_DIR}/{name}.pdf", bbox_inches="tight")
+    fig.savefig(f"{REPORT_DIR}/{name}.png", dpi=200, bbox_inches="tight")   # preview only
+    plt.close(fig)
+    print("wrote", f"{REPORT_DIR}/{name}.pdf")
+
+
+def _runs(tag="main"):
+    d = pd.read_csv(f"output/policy_runs_{tag}_all.csv")
+    d["moved"] = d.overnight_moved + d.truck_moved
+    d["cash"] = d.revenue_lost + d.cost_ops   # Citi Bike's own cash: lost fares + operations
+    # share of return attempts that hit a full station, repeats included: the HMM's definition
+    att = d.blocked + d.blocked_again
+    d["block_attempt_share"] = att / (d.served + att)
+    return d
+
+
+def _paired(d, a, b, col="cost_total"):
+    """Mean of the paired difference a - b, its 95% t half-width, and the half-widths the same runs
+    would give without CRN (independent streams) and with week post-stratification."""
+    from scipy import stats
+    A = d[d.policy == a].set_index("rep").sort_index()
+    B = d[d.policy == b].set_index("rep").sort_index().loc[A.index]
+    diff = (A[col] - B[col]).to_numpy()
+    n = len(diff)
+    h_crn = stats.t.ppf(0.975, n - 1) * diff.std(ddof=1) / np.sqrt(n)
+    # CRN leaves each policy's marginal distribution unchanged, so Var(X)+Var(Y) from these runs is
+    # the variance of a difference of independent runs
+    h_ind = stats.t.ppf(0.975, n - 1) * np.sqrt((A[col].var(ddof=1) + B[col].var(ddof=1)) / n)
+    wk = A.week.to_numpy()
+    s2 = pd.Series(diff).groupby(wk).var(ddof=1)
+    nh = pd.Series(diff).groupby(wk).size()
+    H = len(nh)
+    var_st = ((s2 / nh) / H ** 2).sum()                  # equal stratum weights 1/H
+    h_st = stats.t.ppf(0.975, n - H) * np.sqrt(var_st)
+    rho = np.corrcoef(A[col], B[col])[0, 1]
+    return dict(mean=diff.mean(), h=h_crn, h_ind=h_ind, h_st=h_st, rho=rho)
+
+
+# the comparisons discussed in the text: (label, policy a, policy b)
+R_MARGINAL = [("Daytime vs overnight trucks", "dynamic", "static"),
+              ("Overnight added to daytime", "static+dynamic", "dynamic"),
+              ("Incentives added to no trucks", "incentives", "none"),
+              ("Incentives added to overnight", "static+incentives", "static"),
+              ("Incentives added to daytime", "dynamic+incentives", "dynamic"),
+              ("Incentives added to both trucks", "all", "static+dynamic")]
+
+
+def report_fig_cost(tag="main"):
+    """Stacked weekly cost by component (webapp Figure 5): light fills, full-colour borders."""
+    s = pd.read_csv(f"output/policy_summary_{tag}.csv").set_index("policy").reindex(POL_ORDER)
+    parts = [("cost_lost", "Lost pickups", "blue"), ("cost_blocked", "Blocked riders", "red"),
+             ("cost_ops", "Trucks and rewards", "brown")]
+    with plt.rc_context(RSTYLE):
+        fig, ax = plt.subplots(figsize=(6.3, 3.0))
+        y = np.arange(len(s))[::-1]
+        left = np.zeros(len(s))
+        for col, lab, c in parts:
+            v = s[col].to_numpy() / 1e6
+            ax.barh(y, v, left=left, height=0.58, color=PG_FILL[c], edgecolor=PG[c], linewidth=0.8, label=lab)
+            left += v
+        for yi, tot, pol in zip(y, left, s.index):
+            ax.text(tot + 0.03, yi, f"\\${tot:.2f}M", va="center", fontsize=8.5,
+                    fontweight="bold" if pol == "all" else "normal")
+        ax.set_yticks(y, [R_LABEL[p] for p in s.index])
+        for t, pol in zip(ax.get_yticklabels(), s.index):
+            if pol == "all":
+                t.set_fontweight("bold")
+        ax.tick_params(axis="y", length=0)
+        ax.set_xlim(0, 3.0)
+        ax.set_ylim(-0.6, len(s) - 0.4)
+        ax.set_xlabel("cost per week (\\$ million), mean of 36 paired weeks")
+        ax.legend(loc="lower right")
+        rsave(fig, "fig_policy_cost")
+
+
+def report_fig_forest(tag="main"):
+    """Paired differences in weekly cost with 95% t-intervals: (a) against no rebalancing,
+    (b) the marginal comparisons."""
+    s = pd.read_csv(f"output/policy_summary_{tag}.csv").set_index("policy")
+    d = _runs(tag)
+    pols = [p for p in POL_ORDER if p != "none"]
+    with plt.rc_context(RSTYLE):
+        fig, (a1, a2) = plt.subplots(1, 2, figsize=(6.5, 2.7), gridspec_kw=dict(width_ratios=[1, 1], wspace=0.95))
+        y = np.arange(len(pols))[::-1]
+        m = s.loc[pols, "d_cost_total"].to_numpy() / 1e3
+        h = s.loc[pols, "d_cost_total_ci"].to_numpy() / 1e3
+        a1.errorbar(m, y, xerr=h, fmt="o", color="black", ms=3.5, capsize=3, elinewidth=1, capthick=1)
+        a1.axvline(0, color=PG["gray"], lw=0.8, ls="--")
+        a1.set_yticks(y, [R_LABEL[p] for p in pols]); a1.tick_params(axis="y", length=0)
+        a1.set_xlim(-1800, 400)
+        a1.set_ylim(-0.6, len(pols) - 0.4)
+        a1.set_xlabel("$\\Delta$ cost vs no rebalancing (\\$k / week)")
+        a1.set_title("(a) against the reference", loc="left")
+        r = [_paired(d, a, b) for _, a, b in R_MARGINAL]
+        y2 = np.arange(len(r))[::-1]
+        a2.errorbar([q["mean"] / 1e3 for q in r], y2, xerr=[q["h"] / 1e3 for q in r], fmt="o", color="black",
+                    ms=3.5, capsize=3, elinewidth=1, capthick=1)
+        a2.axvline(0, color=PG["gray"], lw=0.8, ls="--")
+        a2.set_yticks(y2, [lab for lab, _, _ in R_MARGINAL]); a2.tick_params(axis="y", length=0)
+        a2.set_ylim(-0.6, len(r) - 0.4)
+        a2.set_xlim(-260, 260)
+        a2.set_xlabel("$\\Delta$ cost (\\$k / week)")
+        a2.set_title("(b) marginal comparisons", loc="left")
+        rsave(fig, "fig_policy_forest")
+
+
+def report_fig_crn(tag="main"):
+    """95% half-widths of paired differences: independent streams vs CRN vs CRN + week strata."""
+    d = _runs(tag)
+    comps = [("Overnight vs none", "static", "none"), ("Daytime vs none", "dynamic", "none"),
+             ("Incentives vs none", "incentives", "none"), ("All three vs none", "all", "none"),
+             ("Daytime vs overnight", "dynamic", "static"),
+             ("Incentives added to overnight", "static+incentives", "static"),
+             ("Incentives added to both trucks", "all", "static+dynamic")]
+    r = [_paired(d, a, b) for _, a, b in comps]
+    series = [("h_ind", "Independent streams", "gray"), ("h", "CRN (headline intervals)", "blue"),
+              ("h_st", "CRN + week strata", "green")]
+    with plt.rc_context(RSTYLE):
+        fig, ax = plt.subplots(figsize=(6.3, 3.4))
+        y = np.arange(len(comps))[::-1].astype(float)
+        bh = 0.26
+        for k, (key, lab, c) in enumerate(series):
+            v = np.array([q[key] for q in r]) / 1e3
+            yy = y + (1 - k) * bh
+            ax.barh(yy, v, height=bh * 0.86, color=PG_FILL[c], edgecolor=PG[c], linewidth=0.8, label=lab)
+            for yi, vi in zip(yy, v):
+                ax.text(vi + 1.5, yi, f"{vi:.0f}", va="center", fontsize=7.5)
+        ax.set_yticks(y, [c for c, _, _ in comps]); ax.tick_params(axis="y", length=0)
+        ax.set_ylim(-0.6, len(comps) - 0.4)
+        ax.set_xlim(0, 165)
+        ax.set_xlabel("half-width of the 95% interval on $\\Delta$ cost (\\$k / week), $n = 36$")
+        ax.legend(loc="lower right")
+        rsave(fig, "fig_crn_halfwidths")
+
+
+def report_fig_daily_lost(tag="main"):
+    """Lost pickups per day of the simulated week (webapp Figure 6)."""
+    d = _runs(tag)
+    g = d.groupby("policy")[[f"lost_day{k}" for k in range(7)]].mean()
+    with plt.rc_context(RSTYLE):
+        fig, ax = plt.subplots(figsize=(5.2, 2.9))
+        for pol in LINE_POLS:
+            c, mk = R_STYLE[pol]
+            ax.plot(range(7), g.loc[pol] / 1e3, color=c, marker=mk, ms=6 if mk == "*" else 4,
+                    lw=1.8 if pol == "all" else 1.3, label=R_LABEL[pol])
+        ax.set_xticks(range(7), ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"])
+        ax.set_xlim(-0.4, 6.4); ax.set_ylim(0, 27)
+        ax.set_ylabel("lost pickups per day (thousand)")
+        ax.legend(loc="upper center", ncol=3, fontsize=7.5, bbox_to_anchor=(0.5, 1.22))
+        rsave(fig, "fig_daily_lost")
+
+
+def report_fig_penalty():
+    """Weekly cost against the penalty per lost pickup (webapp Figure 7)."""
+    d = pd.read_csv("output/policy_sensitivity.csv")
+    with plt.rc_context(RSTYLE):
+        fig, ax = plt.subplots(figsize=(5.2, 2.9))
+        for pol in LINE_POLS:
+            g = d[d.policy == pol].sort_values("lost_cost")
+            c, mk = R_STYLE[pol]
+            ax.plot(g.lost_cost, g.cost_total / 1e6, color=c, marker=mk, ms=6 if mk == "*" else 4,
+                    lw=1.8 if pol == "all" else 1.3, label=R_LABEL[pol])
+        ax.set_xlim(0, 26); ax.set_ylim(0, 5.5)
+        ax.set_xlabel("penalty per lost pickup (\\$)")
+        ax.set_ylabel("cost per week (\\$ million)")
+        ax.legend(loc="upper left", fontsize=7.5)
+        rsave(fig, "fig_penalty_sensitivity")
+
+
+def report_fig_status_quo(tag="main"):
+    """Lost-pickup and blocked-return shares by configuration against the HMM-inferred status quo."""
+    d = _runs(tag)
+    g = d.groupby("policy")[["lost_share", "block_attempt_share"]].mean().reindex(POL_ORDER) * 100
+    em = pd.read_csv("output/censoring_em_history.csv")
+    best = em[em.kept == True].sort_values("loglik").iloc[-1]          # the maximum-likelihood iterate
+    sq = {"lost_share": (best.lost_pickup_share * 100, best.lost_pickup_share * SYNTH_LOST_RATIO * 100),
+          "block_attempt_share": (best.blocked_return_share * SYNTH_BLOCK_RATIO * 100,
+                                  best.blocked_return_share * 100)}
+    panels = [("lost_share", "(a) pickups lost (%)", "blue", 13),
+              ("block_attempt_share", "(b) return attempts blocked (%)", "red", 42)]
+    with plt.rc_context(RSTYLE):
+        fig, axs = plt.subplots(1, 2, figsize=(6.5, 2.9), sharey=True, gridspec_kw=dict(wspace=0.08))
+        y = np.arange(len(g))[::-1]
+        for ax, (col, title, c, xmax) in zip(axs, panels):
+            lo, hi = sorted(sq[col])
+            ax.axvspan(lo, hi, color=PG_FILL["gray"], zorder=0)
+            ax.axvline(lo, color="black", lw=0.6, zorder=1); ax.axvline(hi, color="black", lw=0.6, zorder=1)
+            ax.barh(y, g[col], height=0.58, color=PG_FILL[c], edgecolor=PG[c], linewidth=0.8, zorder=2)
+            for yi, v in zip(y, g[col]):
+                ax.text(v + xmax * 0.015, yi, f"{v:.1f}", va="center", fontsize=7.5, zorder=3,
+                        bbox=dict(facecolor="white", edgecolor="none", pad=0.4))
+            # the two bottom rows end left of the band in both panels, so the label sits there
+            ax.text(hi + xmax * 0.02, 0.5, "Citi Bike today\n(HMM estimate)", fontsize=7, va="center")
+            ax.set_xlim(0, xmax); ax.set_ylim(-0.6, len(g) - 0.4)
+            ax.set_title(title, loc="left")
+            ax.tick_params(axis="y", length=0)
+        axs[0].set_yticks(y, [R_LABEL[p] for p in g.index])
+        rsave(fig, "fig_status_quo")
+
+
+def report_figures():
+    report_fig_cost(); report_fig_forest(); report_fig_crn(); report_fig_daily_lost()
+    report_fig_penalty(); report_fig_status_quo()
+
+
 if __name__ == "__main__":
     fig_demand(); fig_unmet(); fig_synthetic(); fig_validation(); fig_policies(); fig_daily_lost(); fig_sensitivity()
+    report_figures()
