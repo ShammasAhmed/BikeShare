@@ -236,3 +236,12 @@ cache/
 
 # out-of-sample month (kept outside data/ so split_train_test.py never picks it up)
 holdout/
+
+# report sources live outside the repo
+report/
+
+# report figures: only the PNGs shown in the README are tracked
+figures/*
+!figures/fig_hmm_example.png
+!figures/fig_policy_cost.png
+!figures/fig_status_quo.png

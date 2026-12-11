@@ -4,7 +4,7 @@ Replication r simulates a real Monday-Sunday week of Aug-Oct 2026 (its actual we
 with demand seed 10000 + r. Every policy sees exactly the same demand stream, so differences between
 policies are paired. Fleet and starting inventories come from the inventory HMM (data-based).
 
-Costs (defaults; see README for the derivation and output/policy_sensitivity.csv for the ranges):
+Costs (defaults; see README for the derivation):
   lost pickup       $4.12 average fare revenue (2026 NYC prices, actual rider mix) + $2 goodwill
   blocked return    $1 per event + $5.67 per km diverted (rider's time at $20/h: extra ride at
                     12 km/h plus walking back at 5 km/h)
