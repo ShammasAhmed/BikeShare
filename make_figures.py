@@ -294,7 +294,8 @@ def report_fig_forest(tag="main"):
     d = _runs(tag)
     pols = [p for p in POL_ORDER if p != "none"]
     with plt.rc_context(RSTYLE):
-        fig, (a1, a2) = plt.subplots(1, 2, figsize=(6.5, 2.7), gridspec_kw=dict(width_ratios=[1, 1], wspace=0.95))
+        # stacked, not side by side: panel (b)'s long labels would run into panel (a)
+        fig, (a1, a2) = plt.subplots(2, 1, figsize=(6.0, 4.6), gridspec_kw=dict(height_ratios=[7, 6], hspace=0.55))
         y = np.arange(len(pols))[::-1]
         m = s.loc[pols, "d_cost_total"].to_numpy() / 1e3
         h = s.loc[pols, "d_cost_total_ci"].to_numpy() / 1e3
@@ -412,9 +413,87 @@ def report_fig_status_quo(tag="main"):
         rsave(fig, "fig_status_quo")
 
 
+def report_fig_hmm_example(t0=5, t1=17):
+    """One real station-morning: observed trips, the inferred bike count and P(empty) in 3-minute
+    steps. Data: output/hmm_example_station_day.json, the inventory HMM's posterior for Franklin St &
+    Dupont St on 2026-10-20 (its hourly means equal cache/censor.npz's `empty` and `meanx` for that
+    station-day)."""
+    p = "output/hmm_example_station_day.json"
+    if not os.path.exists(p):
+        return
+    E = json.load(open(p))
+    t = np.array(E["t"]); m = (t >= t0) & (t <= t1)
+    pick = [x for x in E["pick"] if t0 <= x <= t1]
+    ret = [x for x in E["ret"] if t0 <= x <= t1]
+    with plt.rc_context(RSTYLE):
+        fig = plt.figure(figsize=(6.5, 2.9))
+        gs = fig.add_gridspec(4, 1, height_ratios=[0.13, 1.0, 0.13, 0.5], hspace=0.0)
+        a_ret, a1, a_pick, a2 = [fig.add_subplot(gs[k]) for k in range(4)]
+        for ax, ev, c in [(a_ret, ret, PG["green"]), (a_pick, pick, "black")]:
+            ax.vlines(ev, 0.15, 0.85, color=c, lw=0.8)
+            ax.set_xlim(t0, t1); ax.set_ylim(0, 1); ax.axis("off")
+        a1.plot(t[m], np.array(E["ex"])[m], color=PG["blue"], lw=1.2, label="bikes in dock (inferred)")
+        a1.axhline(E["cap"], color=PG["gray"], lw=0.8, ls="--")
+        a1.text(t1 - 0.05, E["cap"] - 0.6, f"{E['cap']} docks", ha="right", va="top", fontsize=7.5)
+        a1.set_ylim(0, 30); a1.set_yticks([0, 10, 20, 30]); a1.set_ylabel("bikes")
+        a2.fill_between(t[m], np.array(E["pempty"])[m], color=PG_FILL["red"], edgecolor=PG["red"], lw=0.8,
+                        label="probability empty")
+        a2.set_ylim(0, 1); a2.set_yticks([0, 0.5, 1], ["0", "0.5", "1"]); a2.set_ylabel("P(empty)")
+        for ax in (a1, a2):
+            ax.set_xlim(t0, t1)
+            ax.set_xticks(range(t0, t1 + 1))
+        a1.tick_params(labelbottom=False)
+        a2.set_xticklabels([f"{h}:00" for h in range(t0, t1 + 1)])
+        from matplotlib.lines import Line2D
+        from matplotlib.patches import Patch
+        handles = [Line2D([], [], color=PG["green"], lw=0, marker="|", ms=8, mew=1.2, label="return"),
+                   Line2D([], [], color="black", lw=0, marker="|", ms=8, mew=1.2, label="pickup"),
+                   Line2D([], [], color=PG["blue"], lw=1.2, label="bikes in dock (inferred)"),
+                   Patch(facecolor=PG_FILL["red"], edgecolor=PG["red"], label="probability empty")]
+        fig.legend(handles=handles, loc="lower left", bbox_to_anchor=(0.12, 0.93), ncol=4, fontsize=7.5)
+        rsave(fig, "fig_hmm_example")
+
+
+def report_fig_validation():
+    """(a) Daily trips Aug-Oct, observed vs model (demand x P(station had a bike)); test days filled.
+    (b) July 2026 out of sample: observed vs the mean and 90% band of 40 simulations per day."""
+    import matplotlib.dates as mdates
+    trips, st, days = load_base()
+    z = np.load("cache/censor.npz")
+    N = np.load("cache/pickups.npy")
+    act = np.repeat(np.load("cache/active.npy")[:, :, None], NH, 2)
+    avail = np.clip(act - z["dead"] - z["empty"], 0, 1)
+    pred = (z["ratP"] * avail).sum((0, 2)) / 1e3
+    obs = N.sum((0, 2)) / 1e3
+    x = pd.to_datetime(days.date)
+    te = (days.split == "test").to_numpy()
+    J = pd.read_csv("output/holdout_july_daily.csv", parse_dates=["date"])
+    with plt.rc_context(RSTYLE):
+        fig, (a1, a2) = plt.subplots(2, 1, figsize=(6.5, 4.4), gridspec_kw=dict(hspace=0.45))
+        a1.plot(x, pred, color=PG["red"], lw=1.2, label="model")
+        a1.plot(x, obs, color=PG["blue"], lw=1.0, label="observed")
+        a1.scatter(x[te], obs[te], s=14, color=PG["blue"], zorder=3, label="observed, held-out test day")
+        a1.set_ylim(0, 230); a1.set_ylabel("trips per day (thousand)")
+        a1.xaxis.set_major_locator(mdates.MonthLocator(bymonthday=[1, 15]))
+        a1.xaxis.set_major_formatter(mdates.DateFormatter("%b %-d"))
+        a1.set_title("(a) August–October 2026: fitted on train days, scored on test days", loc="left")
+        a1.legend(loc="lower left", ncol=3, fontsize=7.5)
+        a2.fill_between(J.date, J.sim_p05 / 1e3, J.sim_p95 / 1e3, color=PG_FILL["red"], alpha=0.6, lw=0,
+                        label="model 90% band")
+        a2.plot(J.date, J.sim_mean / 1e3, color=PG["red"], lw=1.2, label="model mean")
+        a2.plot(J.date, J.obs / 1e3, color=PG["blue"], lw=1.0, marker="o", ms=3, label="observed")
+        a2.set_ylim(0, 260); a2.set_ylabel("trips per day (thousand)")
+        a2.set_xlim(pd.Timestamp("2026-06-30 12:00"), pd.Timestamp("2026-07-31 12:00"))
+        a2.xaxis.set_major_locator(mdates.DayLocator(bymonthday=[1, 8, 15, 22, 29]))
+        a2.xaxis.set_major_formatter(mdates.DateFormatter("%b %-d"))
+        a2.set_title("(b) July 2026: a month the model never saw", loc="left")
+        a2.legend(loc="lower left", ncol=3, fontsize=7.5)
+        rsave(fig, "fig_validation")
+
+
 def report_figures():
     report_fig_cost(); report_fig_forest(); report_fig_crn(); report_fig_daily_lost()
-    report_fig_penalty(); report_fig_status_quo()
+    report_fig_penalty(); report_fig_status_quo(); report_fig_hmm_example()
 
 
 if __name__ == "__main__":
