@@ -1,4 +1,4 @@
-"""Figures for README.md (written to output/fig_*.png)."""
+"""Figures: exploratory ones in output/fig_*.png, report figures in figures/ (PDF + PNG)."""
 import json
 import os
 
@@ -178,11 +178,11 @@ def fig_sensitivity():
 
 
 # ---------------------------------------------------------------------------------------------
-# Report figures (Section 4, Policy Comparison): vector PDFs in report/figures/, drawn in the
+# Report figures: vector PDFs (and PNG previews) in figures/, drawn in the
 # pgfplots look of the project webapp (boxed axes, inward ticks on all sides, no grid, serif
 # text; black / red / blue / brown / green series, each with its own marker).
 # ---------------------------------------------------------------------------------------------
-REPORT_DIR = "report/figures"
+REPORT_DIR = "figures"
 PG = dict(black="#000000", red="#ff0000", blue="#0000ff", brown="#734d26", green="#008000", gray="#7a7a7a")
 PG_FILL = dict(blue="#9999ff", red="#ff9999", brown="#dfbf9f", green="#99cc99", gray="#d9d9d9")
 RSTYLE = {

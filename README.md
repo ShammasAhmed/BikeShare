@@ -28,12 +28,12 @@ These files run the experiments:
 | [`model_params.py`](model_params.py) | Builds every simulator input from the training days: destination probabilities, durations, group sizes and rider mix. |
 | [`validate.py`](validate.py), [`holdout_july.py`](holdout_july.py) | Validation on the 18 held-out test days, and on July 2026, a month the model never saw. |
 | [`compare_policies.py`](compare_policies.py) | Runs the policy comparison: 8 configurations × 36 paired weeks with common random numbers. |
-| [`make_figures.py`](make_figures.py) | Draws the figures in `report/figures/`. |
+| [`make_figures.py`](make_figures.py) | Draws the figures in `figures/`. |
 
 Supporting code: data preparation (`split_train_test.py`, `prep_data.py`, `fetch_weather.py`,
 `common.py`), shared helpers (`censoring.py`, `scenarios.py`), result tables
 (`summarize_results.py`, `run_sensitivity.sh`) and the model-selection experiments (`analysis/`).
-Tables and figures go to `output/` and `report/figures/`.
+Tables and figures go to `output/` and `figures/`.
 
 ## What we did
 
@@ -48,7 +48,7 @@ demand was lost** (about 7,450 customers a day) and **10.1% of returns were bloc
 generated three months of synthetic trips where the lost demand was known. The HMM recovered which
 stations lose customers almost exactly (correlation 0.986 across stations).
 
-![HMM example](report/figures/fig_hmm_example.png)
+![HMM example](figures/fig_hmm_example.png)
 *Franklin St & Dupont St, Tuesday 20 October 2026. The HMM infers that the station sat empty for
 most of the morning rush. The sudden rise at 11:00 is a truck delivery it inferred.*
 
@@ -73,7 +73,7 @@ cost of trucks and rewards.
 | overnight + daytime | 4.3% | $0.83M | −$1.54M ± 0.07 |
 | **all three** | **2.1%** | **$0.76M** | **−$1.61M ± 0.08** |
 
-![weekly cost by configuration](report/figures/fig_policy_cost.png)
+![weekly cost by configuration](figures/fig_policy_cost.png)
 
 - **Daytime trucks beat overnight trucks** by $188k a week, and the two complement each other.
 - **Incentives alone raise the cost.** They fill the last free docks in neighbourhoods that are
@@ -82,7 +82,7 @@ cost of trucks and rewards.
   Both truck policies together roughly match it, and adding incentives improves on it. All three
   together would serve about 28,000–35,000 more customers a week.
 
-![compared with Citi Bike today](report/figures/fig_status_quo.png)
+![compared with Citi Bike today](figures/fig_status_quo.png)
 
 ## Reproducing
 
