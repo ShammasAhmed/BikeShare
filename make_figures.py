@@ -161,22 +161,6 @@ def fig_daily_lost(tag="main"):
     save(fig, f"fig_daily_lost_{tag}.png")
 
 
-def fig_sensitivity():
-    p = "output/policy_sensitivity.csv"
-    if not os.path.exists(p):
-        return
-    d = pd.read_csv(p)
-    fig, ax = plt.subplots(figsize=(7.5, 4))
-    for k, pol in enumerate([q for q in LINE_POLS if q in d.policy.unique()]):
-        g = d[d.policy == pol].sort_values("lost_cost")
-        ax.plot(g.lost_cost, g.cost_total / 1e6, color=C[k], marker="o", markersize=5, label=POL_LABEL[pol])
-    ax.set_xlabel("Penalty per lost pickup ($)")
-    ax.set_ylabel("Cost per week ($ millions)")
-    ax.set_title("Sensitivity to the unmet-demand penalty")
-    ax.legend(loc="upper left", fontsize=8.5)
-    save(fig, "fig_policy_sensitivity.png")
-
-
 # ---------------------------------------------------------------------------------------------
 # Report figures: vector PDFs (and PNG previews) in figures/, drawn in the
 # pgfplots look of the project webapp (boxed axes, inward ticks on all sides, no grid, serif
@@ -365,23 +349,6 @@ def report_fig_daily_lost(tag="main"):
         rsave(fig, "fig_daily_lost")
 
 
-def report_fig_penalty():
-    """Weekly cost against the penalty per lost pickup (webapp Figure 7)."""
-    d = pd.read_csv("output/policy_sensitivity.csv")
-    with plt.rc_context(RSTYLE):
-        fig, ax = plt.subplots(figsize=(5.2, 2.9))
-        for pol in LINE_POLS:
-            g = d[d.policy == pol].sort_values("lost_cost")
-            c, mk = R_STYLE[pol]
-            ax.plot(g.lost_cost, g.cost_total / 1e6, color=c, marker=mk, ms=6 if mk == "*" else 4,
-                    lw=1.8 if pol == "all" else 1.3, label=R_LABEL[pol])
-        ax.set_xlim(0, 26); ax.set_ylim(0, 5.5)
-        ax.set_xlabel("penalty per lost pickup (\\$)")
-        ax.set_ylabel("cost per week (\\$ million)")
-        ax.legend(loc="upper left", fontsize=7.5)
-        rsave(fig, "fig_penalty_sensitivity")
-
-
 def report_fig_status_quo(tag="main"):
     """Lost-pickup and blocked-return shares by configuration against the HMM-inferred status quo."""
     d = _runs(tag)
@@ -493,9 +460,9 @@ def report_fig_validation():
 
 def report_figures():
     report_fig_cost(); report_fig_forest(); report_fig_crn(); report_fig_daily_lost()
-    report_fig_penalty(); report_fig_status_quo(); report_fig_hmm_example()
+    report_fig_status_quo(); report_fig_hmm_example()
 
 
 if __name__ == "__main__":
-    fig_demand(); fig_unmet(); fig_synthetic(); fig_validation(); fig_policies(); fig_daily_lost(); fig_sensitivity()
+    fig_demand(); fig_unmet(); fig_synthetic(); fig_validation(); fig_policies(); fig_daily_lost()
     report_figures()

@@ -31,8 +31,9 @@ These files run the experiments:
 | [`make_figures.py`](make_figures.py) | Draws the figures in `figures/`. |
 
 Supporting code: data preparation (`split_train_test.py`, `prep_data.py`, `fetch_weather.py`,
-`common.py`), shared helpers (`censoring.py`, `scenarios.py`), result tables
-(`summarize_results.py`, `run_sensitivity.sh`) and the model-selection experiments (`analysis/`).
+`common.py`), shared helpers (`censoring.py`, `scenarios.py`), the results table
+(`summarize_results.py`), the station-hour count arrays (`analysis/exp_demand_features.py`) and the
+HMM's synthetic recovery test (`analysis/synthetic_recovery.py`).
 Tables and figures go to `output/` and `figures/`.
 
 ## What we did
